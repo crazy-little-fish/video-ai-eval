@@ -1,0 +1,26 @@
+# 凭证与环境
+.env
+cookies.txt
+.venv/
+__pycache__/
+*.pyc
+*.db-journal
+
+# 样本与本地数据
+data/raw_videos/
+data/keyframes/
+data/raw_asr/
+data/governance.db
+data/metadata.csv
+data/gt_labeling.csv
+data/todo_bilibili.csv
+data/asr_preview.md
+data/labeling_board.html
+
+# 放行模板
+!data/metadata_template.csv
+
+# 临时与归档
+*.db-wal
+*.db-shm
+*.zip
