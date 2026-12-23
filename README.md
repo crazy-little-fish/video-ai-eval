@@ -31,6 +31,7 @@ video-ai-eval/
 │  ├─ eval_v2_1.py                # V2.1：单阶段多模态结构化双轨 CoT 评测
 │  ├─ eval_v3.py                  # V3：去噪 IDF 动态 RAG / 静态缓存 / 关思考评测
 │  ├─ eval_v3_routing.py          # V3b：离线双信号人审分流 Pareto 与五阶段总览
+│  ├─ eval_cascade.py             # L1→L2→L3 三级级联离线分析与 V1 全面超越判定
 │  ├─ calc_metrics.py             # 单版本全套效果、治理风险与 Token 报表
 │  ├─ compare_runs.py             # 任意两版本并排对比（含修复与回退清单）
 │  └─ analyze_roi.py              # 长尾分位数、去极值均值、千条成本账本与消融分析
@@ -45,7 +46,8 @@ video-ai-eval/
 │  ├─ v1_badcases.md              # V1 错题归因清单（17/63）
 │  ├─ v2_badcases.md              # V2 错题归因清单（31/63）
 │  ├─ v2_1_badcases.md            # V2.1 错题归因清单（19/63）
-│  └─ v3_badcases.md              # V3a 错题归因清单（14/63，含召回判例）
+│  ├─ v3_badcases.md              # V3a 错题归因清单（14/63，含召回判例）
+│  └─ cascade_ablation.md         # L1 关思考全量评测与 L1→L2→L3 级联税研究报告
 ├─ data/
 │  └─ metadata_template.csv       # Git 仅追踪模板；样本音视频、DB 与标注文件均被忽略
 └─ app/                           # 后续可视化展示预留
@@ -86,9 +88,12 @@ video-ai-eval/
 1. **V2 踩坑 → V2.1 反转**：两段式串行盲审因中间离散枚举丢失视觉语义，误杀率飙升至 50% 且成本翻倍；切回单阶段多模态结构化 CoT（V2.1）后，耗时与成本回归 V1 水平且双轨召回显著提升。
 2. **动态 RAG vs 静态全量缓存消融（10 条痛点门禁）**：将 14 条判例全量静态前置虽将前缀缓存命中率推至 58.62%，但引发“宽容度串扰 + 思考链膨胀（均 4,266 tokens）”，违规拦截从 4/4 跌至 2/4；改用**垂类停用词清洗 + 平滑 IDF + 低分截断动态 RAG（V3a）**后，全量 Exact Match 跃升至 **77.78%**、`clickbait F1` 达 **77.78%（+11.11% vs V1）**、误杀较 V2.1 腰斩。
 3. **V3b 双信号人审分流**：以 `pred_block AND (conf < 0.85)` 仅转审 23.81%（15/63）灰区样本，即可将直拦误杀压至 **2.63%（< 5% 治理红线）**、`hard_negative` 误杀清零（0/19），机审直判 Exact Match 达 **89.58%**。
-4. **15 条分层关思考 ROI 消融（`--no-thinking`）**：关闭思考模式（`thinking.type=disabled`）使同池平均耗时从 `22.31s → 1.49s`（**-93.30%**）、P95 从 `88.04s → 2.06s`（**-97.66%**）、千条成本从 `¥14.76 → ¥5.53`（**-62.56%**），且消除 `VID_008` 88 秒过度思考误杀；代价是 Exact Match 下降 1 条（`11/15 → 10/15`）、复杂隐蔽标题党多漏放 1 条，为线上“L1 极速关思考初筛 + L2 灰区开思考/人审复核”级联架构提供直接量化依据。
+4. **63 条全量 L1 关思考与 `L1→L2→L3` 三级级联实证（“级联税”发现）**：
+   - **纯 L1（`v3_l1_nothink`，`reasoning_tokens = 0`）**：全量 Exact Match 达 **76.19%（48/63，高于 V1 基线 +3.17pp）**、均耗时 **`1,397 ms`**（P95 `1,965 ms`，较 V3a 提速 **11.2x**）、缓存命中率 **48.39%**、千条成本仅 **¥4.63**（较 V1 省 40.08%，较 V3a 省 60.84%）；在 `l1_conf >= 0.90` 的 46.0%（29/63）样本上实现 **0 误杀、0 漏放**，但 `0.85–0.89` 区间存在高置信压缩（28 条样本占 6/7 误杀与 4/6 漏放）。
+   - **两级与三级级联亮点**：`T2-3`（`l1_conf < 0.90` 升级 L2）创全项目纯机审最高 **Exact Match `79.37%`（50/63）**；`T3-2`（`L2(<0.90) → L3(l2_blk & <0.85)`）以 **20.63%（13/63）人审率**（较 V3b 省 3.18pp 人工）达到 **90.00%（45/50）直判 ExactMatch** 与 **2.63%（1/38）直拦误杀**，均耗时 `13,953 ms`（快于 V3b 10.8%）。
+   - **“级联税（Cascade Tax）”根因**：同构模型+全量 6 图下，L1 固定入场费（¥4.63）已占纯 L2 总成本 39.2%，叠加 54% 升级流量几乎囊括 L2 全部重尾思考开销，导致 `T2-3/T3-2` 累加成本（¥12.83）反超纯 L2（¥11.82）+8.58%，从而证实下一代级联必须通过 **L1 异构输入降维（如单封面+文本）+ L2 思考熔断** 才能消除级联税。
 
-错题归因明细见：[docs/v1_badcases.md](docs/v1_badcases.md)、[docs/v2_badcases.md](docs/v2_badcases.md)、[docs/v2_1_badcases.md](docs/v2_1_badcases.md)、[docs/v3_badcases.md](docs/v3_badcases.md)。
+错题归因与级联消融报告见：[docs/v1_badcases.md](docs/v1_badcases.md)、[docs/v2_badcases.md](docs/v2_badcases.md)、[docs/v2_1_badcases.md](docs/v2_1_badcases.md)、[docs/v3_badcases.md](docs/v3_badcases.md)、[docs/cascade_ablation.md](docs/cascade_ablation.md)。
 
 ## 环境配置与运行方式
 
@@ -133,11 +138,12 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe scripts\eval_v2.py --run-id v2_dual_skill
 .\.venv\Scripts\python.exe scripts\eval_v2_1.py --run-id v2_1_single_cot
 .\.venv\Scripts\python.exe scripts\eval_v3.py --mode dynamic_rag --run-id v3_rag_cot
-.\.venv\Scripts\python.exe scripts\eval_v3.py --mode dynamic_rag --no-thinking --run-id v3_ablation_nothink --video-ids <IDs>
+.\.venv\Scripts\python.exe scripts\eval_v3.py --mode dynamic_rag --no-thinking --run-id v3_l1_nothink
 
-# 4）指标核算、版本对比、V3b 分流 Pareto 与 ROI 成本账本（全为纯本地只读）
+# 4）指标核算、版本对比、V3b 分流 Pareto、ROI 成本账本与三级级联分析（全为纯本地只读）
 .\.venv\Scripts\python.exe scripts\calc_metrics.py --run-id v3_rag_cot
 .\.venv\Scripts\python.exe scripts\compare_runs.py --base v1_baseline --target v3_rag_cot
 .\.venv\Scripts\python.exe scripts\eval_v3_routing.py --run-id v3_rag_cot
 .\.venv\Scripts\python.exe scripts\analyze_roi.py --ablation-target v3_ablation_nothink
+.\.venv\Scripts\python.exe scripts\eval_cascade.py
 ```
